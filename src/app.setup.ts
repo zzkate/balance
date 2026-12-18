@@ -15,6 +15,17 @@ export function corsOrigins(): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+/**
+ * Whether clients may introspect the schema. The explorer at `/graphql`
+ * needs it to show the schema's documentation. Apollo turns introspection off
+ * when `NODE_ENV` is `production`; `INTROSPECTION` overrides that either way.
+ */
+export function introspectionEnabled(): boolean {
+  const setting = process.env.INTROSPECTION;
+  if (setting !== undefined) return setting === 'true';
+  return process.env.NODE_ENV !== 'production';
+}
+
 /** Everything the HTTP app needs on top of its module; tests boot the same. */
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('api');

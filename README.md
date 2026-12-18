@@ -58,6 +58,10 @@ That starts four services:
 | `nginx`   | load balancer in front of both replicas, published on **localhost:3917** |
 
 - GraphQL: <http://localhost:3917/graphql>
+- Schema documentation and an explorer to run queries in: open the same
+  address in a browser (Apollo Sandbox). It reads the schema through
+  introspection, which Apollo keeps off in production; the stack turns it
+  on with `INTROSPECTION=true`. Remove that setting to close it.
 - Health: <http://localhost:3917/api/health>
 - `docker compose ps` lists `app-1` and `app-2`, both `healthy`, and `migrate`
   as exited with code 0.

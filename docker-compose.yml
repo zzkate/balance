@@ -37,6 +37,9 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/balance
       NODE_ENV: production
       PORT: 3917
+      # The explorer at /graphql (schema documentation and queries) reads the
+      # schema through introspection, which is off in production by default.
+      INTROSPECTION: 'true'
     # Starts only after the migrations were applied.
     depends_on:
       migrate:

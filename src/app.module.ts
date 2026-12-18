@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { AppResolver } from './app.resolver.js';
 import { formatError } from './common/graphql-errors.js';
+import { introspectionEnabled } from './app.setup.js';
 import { HealthController } from './health/health.controller.js';
 import { MutationsResolver } from './mutations/mutations.resolver.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -25,6 +26,7 @@ import { WalletService } from './wallet/wallet.service.js';
         plugins: [ApolloServerPluginLandingPageLocalDefault()],
         buildSchemaOptions: { numberScalarMode: 'integer' },
         formatError,
+        introspection: introspectionEnabled(),
         // New loaders for every request: that is what batches and caches
         // them for the duration of one operation.
         context: () => ({ loaders: createLoaders(prisma) }),
