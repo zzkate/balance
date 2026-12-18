@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# Tests and their output
+tests/
+coverage/
+.nyc_output/
+.env.test
+
+# Docs and agent tooling
+README.md
+CLAUDE.md
+AGENTS.md
+DECISIONS.md
+Makefile
+.claude/
+
+# Misc
+*.log
+.eslintcache

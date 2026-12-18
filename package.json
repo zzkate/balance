@@ -1,20 +1,32 @@
 {
-  "name": "template-319",
-  "version": "0.0.1",
-  "description": "",
+  "name": "balance-app",
+  "version": "0.1.0",
+  "description": "Balance tracking API: NestJS + Prisma + GraphQL + Docker",
   "author": "",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "postinstall": "prisma generate",
     "build": "nest build",
-    "format": "prettier --write \"src/**/*.ts\" prisma.config.ts",
+    "format": "prettier --write .",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"src/**/*.ts\" prisma.config.ts --fix"
+    "lint": "eslint \"src/**/*.ts\" prisma.config.ts --fix",
+    "prepare": "node .githooks/install.mjs",
+    "format:check": "prettier --check .",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "test": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/unit",
+    "test:watch": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/unit --watch",
+    "test:coverage": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/unit --coverage",
+    "test:integration": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/integration",
+    "test:e2e": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/e2e",
+    "test:concurrency": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/concurrency",
+    "test:load": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest tests/load",
+    "test:all": "NODE_OPTIONS=\"--experimental-vm-modules --no-warnings=ExperimentalWarning\" jest"
   },
   "dependencies": {
     "@apollo/server": "^5.5.3",
@@ -26,6 +38,9 @@
     "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "dataloader": "^2.2.3",
     "dotenv": "^18.0.10",
     "graphql": "^16.15.0",
     "pg": "^8.23.1",
@@ -34,17 +49,66 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
+    "@jest/globals": "^30.5.2",
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.17",
+    "@nestjs/testing": "^12.7.3",
+    "@types/autocannon": "^7.12.7",
     "@types/node": "^24.0.0",
+    "@types/supertest": "^7.2.1",
+    "autocannon": "^9.0.0",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
+    "jest": "^30.5.2",
+    "jest-mock-extended": "^4.0.2",
     "prettier": "^3.4.2",
     "prisma": "^7.10.1",
     "source-map-support": "^0.5.21",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0"
+  },
+  "jest": {
+    "rootDir": ".",
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "testEnvironment": "node",
+    "extensionsToTreatAsEsm": [
+      ".ts"
+    ],
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    },
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "useESM": true
+        }
+      ]
+    },
+    "testMatch": [
+      "**/*.spec.ts"
+    ],
+    "setupFiles": [
+      "<rootDir>/tests/setup/env.ts"
+    ],
+    "testSequencer": "<rootDir>/tests/setup/shuffled-sequencer.mjs",
+    "testTimeout": 60000,
+    "coverageProvider": "v8",
+    "coverageReporters": [
+      "text",
+      "lcov"
+    ],
+    "coverageDirectory": "coverage",
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/generated/**",
+      "!src/main.ts"
+    ]
   }
 }

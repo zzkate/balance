@@ -1,5 +1,29 @@
-/dist
+# Dependencies
 /node_modules
-/src/generated
-*.tsbuildinfo
+
+# Build output
+/dist
+/*.tsbuildinfo
+
+# Environment & secrets
 .env
+.env.*
+!.env.example
+!.env.test.example
+
+# IDE
+/.idea
+/.vscode
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker
+/docker-compose.override.yml
+
+# Test & coverage
+/coverage

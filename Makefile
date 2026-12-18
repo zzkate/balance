@@ -36,11 +36,13 @@ docker.down:
 
 # Run Docker Compose environment.
 #
+# Keeps the database volume: only `make down` removes data.
+#
 # Usage:
 #	make docker.up [( [background=no]
 #	                | background=yes [log=(no|yes)] )]
 
-docker.up: docker.down
+docker.up:
 	docker compose up --build \
 		$(if $(call eq,$(background),yes),-d,--abort-on-container-exit)
 ifeq ($(background),yes)
