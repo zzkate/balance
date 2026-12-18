@@ -131,8 +131,29 @@ jobs:
       # The load test script needs autocannon.
       - run: npm ci
 
-      - name: Build and start the stack
-        run: docker compose up --detach --build --wait --wait-timeout 240
+      - name: Build and start the stack with make up
+        # The way the assignment starts it. Attached, as in a terminal, only
+        # in the background here; `GITHUB_ENV` keeps the pid for the end.
+        run: |
+          make up > make-up.log 2>&1 &
+          echo "MAKE_PID=$!" >> "$GITHUB_ENV"
+          for i in $(seq 1 60); do
+            healthy=$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -c '^app healthy' || true)
+            migrated=$(docker inspect -f '{{.State.ExitCode}}' balance-migrate-1 2>/dev/null || echo pending)
+            [ "$healthy" = 2 ] && [ "$migrated" = 0 ] && break
+            sleep 5
+          done
+          docker compose ps -a
+          test "$healthy" = 2 && test "$migrated" = 0
+
+      - name: make up keeps the stack running once the migrations are done
+        # The one-off `migrate` container exits on purpose. With
+        # `--abort-on-container-exit` compose stops the whole stack with it,
+        # and `make up` returns while nothing is running.
+        run: |
+          sleep 15
+          pgrep -f 'make up' > /dev/null
+          test "$(docker compose ps --format '{{.Service}} {{.Health}}' | grep -c '^app healthy')" -eq 2
 
       - name: Two replicas are healthy
         run: |
@@ -151,11 +172,16 @@ jobs:
 
       - name: Logs on failure
         if: failure()
-        run: docker compose logs --tail=100
+        run: |
+          tail -n 60 make-up.log
+          docker compose logs --tail=100
 
       - name: Stop the stack
         if: always()
-        run: docker compose down --volumes --remove-orphans
+        run: |
+          kill -TERM "$MAKE_PID" 2>/dev/null || true
+          pkill -TERM -f 'compose up --build' || true
+          docker compose down --volumes --remove-orphans
 
   # ─── Publish the image on main ─────────────────────────
   deploy:
