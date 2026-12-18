@@ -91,6 +91,34 @@ describe('ShuffledSequencer', () => {
     );
   });
 
+  it('is a complete Jest sequencer, not just a sort()', () => {
+    const sequencer = new ShuffledSequencer();
+
+    // Jest calls shard() and, after every run, cacheResults(). A sequencer
+    // that only sorts makes every run end in
+    // "sequencer.cacheResults is not a function", after the tests passed.
+    // Inherited from Jest's own TestSequencer, not re-implemented here.
+    expect(
+      Object.getPrototypeOf(ShuffledSequencer.prototype).constructor.name,
+    ).toBe('TestSequencer');
+    expect(() => sequencer.cacheResults([], { testResults: [] })).not.toThrow();
+
+    const files = ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts'].map(
+      (name) => ({
+        path: `/repo/tests/${name}`,
+        context: { config: { rootDir: '/repo' } },
+      }),
+    );
+    const first = sequencer.shard(files, { shardIndex: 1, shardCount: 2 });
+    const second = sequencer.shard(files, { shardIndex: 2, shardCount: 2 });
+
+    expect(first).toHaveLength(2);
+    expect(second).toHaveLength(2);
+    expect([...first, ...second].map((test) => test.path).sort()).toEqual(
+      files.map((test) => test.path).sort(),
+    );
+  });
+
   it('refuses a seed that is not a non-negative integer', () => {
     process.env.JEST_SHUFFLE_SEED = 'tomato';
 

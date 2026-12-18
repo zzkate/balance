@@ -17,9 +17,14 @@
  * Jest loads this file itself, before any transformer: plain JavaScript only.
  */
 
+import TestSequencer from '@jest/test-sequencer';
+
 /** @typedef {{ path: string }} Suite */
 
-export default class ShuffledSequencer {
+// A TestSequencer is more than its sort(): Jest also asks it to shard the
+// files and to cache the results of a run. Inheriting the base class gives
+// those methods their proper behaviour.
+export default class ShuffledSequencer extends TestSequencer {
   /**
    * Puts the test files in the order they will run in.
    * @template {{ path: string }} T
