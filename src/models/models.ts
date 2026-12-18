@@ -21,111 +21,171 @@ import type {
   LedgerEntry,
   MonthlyStats as MonthlyStatsShape,
 } from '../wallet/balance.js';
-
-/** Money values are exact decimals end to end. */
-type Decimal = Prisma.Decimal;
 import { DecimalScalar, IsMoney } from './decimal.scalar.js';
 
-registerEnumType(TransactionStatus, { name: 'TransactionStatus' });
+registerEnumType(TransactionStatus, {
+  name: 'TransactionStatus',
+  description:
+    'HELD reserves the money until a child transaction settles it, COMPLETED moves it, FAILED moves nothing.',
+});
 
-@ObjectType()
+/** Shared wording: the same thing means the same everywhere in the schema. */
+const AMOUNT =
+  'How much money, more than 0 and at most 1000000000, with at most two decimals.';
+const KEY =
+  'Optional key of the request, up to 200 characters. A request repeated with the same key returns the transaction the first one wrote and changes nothing.';
+const ACCOUNT_AFTER =
+  'The account right after the operation. Its other fields are resolved as for a query.';
+
+@ObjectType({ description: 'A person who owns accounts, found by `name`.' })
 export class User {
-  @Field()
+  @Field({ description: 'The identifier of the user.' })
   id!: number;
 
-  @Field()
+  @Field({ description: 'The unique name of the user.' })
   name!: string;
 
   /** Rows loaded per request through DataLoader by `UsersResolver`. */
-  @Field(() => [Account])
+  @Field(() => [Account], { description: 'Every account of the user.' })
   accounts!: AccountRow[];
 }
 
-@ObjectType()
+@ObjectType({
+  description:
+    'An account in one currency. Money is exact: an amount has at most two decimals.',
+})
 export class Account {
-  @Field()
+  @Field({ description: 'The identifier of the account.' })
   id!: number;
 
-  @Field()
+  @Field({ description: 'The user the account belongs to.' })
   userId!: number;
 
-  @Field()
+  @Field({
+    description:
+      'The currency of the account, as a three-letter code such as USD.',
+  })
   currency!: string;
 
   /** The money the account holds, stored in the column of the same name. */
-  @Field(() => DecimalScalar)
-  balance!: Decimal;
+  @Field(() => DecimalScalar, {
+    description:
+      'The money the account holds: completed incoming minus completed outgoing transactions.',
+  })
+  balance!: Prisma.Decimal;
 
   /** Derived from the account's transactions by `AccountsResolver`. */
-  @Field(() => DecimalScalar)
-  available!: Decimal;
+  @Field(() => DecimalScalar, {
+    description:
+      'The money that may still be spent: `balance` minus outgoing HELD transactions that have no child yet.',
+  })
+  available!: Prisma.Decimal;
 
   /** Derived from the account's transactions by `AccountsResolver`. */
-  @Field(() => [Transaction])
+  @Field(() => [Transaction], {
+    description: 'Every transaction of the account, newest first.',
+  })
   transactions!: LedgerEntry[];
 
   /** Derived from the account's transactions by `AccountsResolver`. */
-  @Field(() => [MonthlyStats])
+  @Field(() => [MonthlyStats], {
+    description:
+      'Income, expense and transaction count by month, oldest first.',
+  })
   monthlyStats!: MonthlyStatsShape[];
 }
 
-@ObjectType()
+@ObjectType({
+  description:
+    'One entry of the ledger: a deposit, a withdrawal or a transfer.',
+})
 export class Transaction {
-  @Field()
+  @Field({ description: 'The identifier of the transaction.' })
   id!: number;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The key the client sent with the request that created it, if any. A request repeated with the same key returns this transaction instead of creating another.',
+  })
   idempotencyKey!: string | null;
 
-  @Field(() => Number, { nullable: true })
+  @Field(() => Number, {
+    nullable: true,
+    description: 'The account the money left. Absent for a deposit.',
+  })
   accountFromId!: number | null;
 
-  @Field(() => Number, { nullable: true })
+  @Field(() => Number, {
+    nullable: true,
+    description: 'The account the money entered. Absent for a withdrawal.',
+  })
   accountToId!: number | null;
 
-  @Field(() => DecimalScalar)
-  amount!: Decimal;
+  @Field(() => DecimalScalar, {
+    description: 'The money moved, with two decimals.',
+  })
+  amount!: Prisma.Decimal;
 
-  @Field(() => TransactionStatus)
+  @Field(() => TransactionStatus, {
+    description:
+      'HELD reserves the money, COMPLETED moves it, FAILED moves nothing.',
+  })
   status!: TransactionStatus;
 
-  @Field(() => Number, { nullable: true })
+  @Field(() => Number, {
+    nullable: true,
+    description:
+      'The transaction this one settles. A completed child captures a hold, a failed child releases it.',
+  })
   parentId!: number | null;
 
-  @Field()
+  @Field({ description: 'When the transaction was created, in UTC.' })
   createdAt!: Date;
 }
 
-@ObjectType()
+@ObjectType({
+  description:
+    'Income, expense and number of transactions of an account in one UTC month.',
+})
 export class MonthlyStats {
   /** `YYYY-MM`, in UTC */
-  @Field()
+  @Field({ description: 'The month, written as YYYY-MM, in UTC.' })
   month!: string;
 
-  @Field(() => DecimalScalar)
-  income!: Decimal;
+  @Field(() => DecimalScalar, {
+    description:
+      'Completed deposits from outside the system. Transfers from other accounts are not income.',
+  })
+  income!: Prisma.Decimal;
 
-  @Field(() => DecimalScalar)
-  expense!: Decimal;
+  @Field(() => DecimalScalar, {
+    description:
+      'Every completed outgoing transaction, withdrawals and transfers alike. Refunds are not deducted.',
+  })
+  expense!: Prisma.Decimal;
 
-  @Field()
+  @Field({
+    description:
+      'The completed transactions of the account in that month, in both directions.',
+  })
   count!: number;
 }
 
-@InputType()
+@InputType({
+  description: 'Money entering an account from outside the system.',
+})
 export class DepositInput {
-  @Field()
+  @Field({ description: 'The account that receives the money.' })
   @IsInt()
   @Min(1)
   accountId!: number;
 
-  /** Money as sent, e.g. "12.34"; the wallet service parses it into an exact decimal. */
-  @Field(() => DecimalScalar)
+  @Field(() => DecimalScalar, { description: AMOUNT })
   @IsMoney()
   amount!: string;
 
-  /** Client-chosen key of the request: a repeated key returns the first transaction. */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, { nullable: true, description: KEY })
   @IsOptional()
   @IsString()
   @MinLength(1)
@@ -133,20 +193,21 @@ export class DepositInput {
   idempotencyKey?: string;
 }
 
-@InputType()
+@InputType({
+  description:
+    'Money leaving an account. Refused with BAD_REQUEST when `available` is below the amount.',
+})
 export class WithdrawInput {
-  @Field()
+  @Field({ description: 'The account the money leaves.' })
   @IsInt()
   @Min(1)
   accountId!: number;
 
-  /** Money as sent, e.g. "12.34"; the wallet service parses it into an exact decimal. */
-  @Field(() => DecimalScalar)
+  @Field(() => DecimalScalar, { description: AMOUNT })
   @IsMoney()
   amount!: string;
 
-  /** Client-chosen key of the request: a repeated key returns the first transaction. */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, { nullable: true, description: KEY })
   @IsOptional()
   @IsString()
   @MinLength(1)
@@ -154,25 +215,26 @@ export class WithdrawInput {
   idempotencyKey?: string;
 }
 
-@InputType()
+@InputType({
+  description:
+    'Money moving from one account to another. Both accounts must have the same currency.',
+})
 export class TransferInput {
-  @Field()
+  @Field({ description: 'The account the money leaves.' })
   @IsInt()
   @Min(1)
   fromAccountId!: number;
 
-  @Field()
+  @Field({ description: 'The account the money enters.' })
   @IsInt()
   @Min(1)
   toAccountId!: number;
 
-  /** Money as sent, e.g. "12.34"; the wallet service parses it into an exact decimal. */
-  @Field(() => DecimalScalar)
+  @Field(() => DecimalScalar, { description: AMOUNT })
   @IsMoney()
   amount!: string;
 
-  /** Client-chosen key of the request: a repeated key returns the first transaction. */
-  @Field(() => String, { nullable: true })
+  @Field(() => String, { nullable: true, description: KEY })
   @IsOptional()
   @IsString()
   @MinLength(1)
@@ -180,33 +242,39 @@ export class TransferInput {
   idempotencyKey?: string;
 }
 
-@ObjectType()
+const WRITTEN =
+  'The transaction written, or the one an earlier request with the same key wrote.';
+
+@ObjectType({ description: 'The outcome of a deposit.' })
 export class DepositResult {
-  /** The account after the operation; its other fields are resolved as for a query. */
-  @Field(() => Account)
+  @Field(() => Account, { description: ACCOUNT_AFTER })
   account!: AccountRow;
 
-  @Field(() => Transaction)
+  @Field(() => Transaction, { description: WRITTEN })
   transaction!: TransactionRow;
 }
 
-@ObjectType()
+@ObjectType({ description: 'The outcome of a withdrawal.' })
 export class WithdrawResult {
-  @Field(() => Account)
+  @Field(() => Account, { description: ACCOUNT_AFTER })
   account!: AccountRow;
 
-  @Field(() => Transaction)
+  @Field(() => Transaction, { description: WRITTEN })
   transaction!: TransactionRow;
 }
 
-@ObjectType()
+@ObjectType({ description: 'The outcome of a transfer.' })
 export class TransferResult {
-  @Field(() => Transaction)
+  @Field(() => Transaction, { description: WRITTEN })
   transaction!: TransactionRow;
 
-  @Field(() => Account)
+  @Field(() => Account, {
+    description: 'The source account right after the transfer.',
+  })
   fromAccount!: AccountRow;
 
-  @Field(() => Account)
+  @Field(() => Account, {
+    description: 'The destination account right after the transfer.',
+  })
   toAccount!: AccountRow;
 }

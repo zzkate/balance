@@ -538,6 +538,62 @@ describe('GraphQL API on PostgreSQL', () => {
     expect(read.createdAt.toISOString()).toBe('2026-01-31T23:59:59.999Z');
   });
 
+  it('documents the schema: every type and field of the API carries a description', async () => {
+    // The explorer at /graphql shows these texts; a field without one shows up blank there.
+    type FieldDoc = { name: string; description: string | null };
+    type TypeDoc = {
+      name: string;
+      kind: string;
+      description: string | null;
+      fields: FieldDoc[] | null;
+      inputFields: FieldDoc[] | null;
+    };
+    const schema = dataOf<{ __schema: { types: TypeDoc[] } }>(
+      await gql(
+        '{ __schema { types { name kind description fields { name description } inputFields { name description } } } }',
+      ),
+    );
+    const own = schema.__schema.types.filter(
+      (type) =>
+        (type.kind === 'OBJECT' || type.kind === 'INPUT_OBJECT') &&
+        // Not the types of introspection itself (__Schema, __Type, ...).
+        !type.name.startsWith('__'),
+    );
+    // NestJS 14 builds the root types Query and Mutation without a place for
+    // a description; their fields carry it.
+    const withoutOwnDescription = new Set(['Query', 'Mutation']);
+    const apiTypes = own.map((type) => type.name);
+
+    expect(apiTypes).toEqual(
+      expect.arrayContaining([
+        'Query',
+        'Mutation',
+        'User',
+        'Account',
+        'Transaction',
+        'MonthlyStats',
+      ]),
+    );
+    for (const type of own) {
+      if (!withoutOwnDescription.has(type.name)) {
+        expect([type.name, type.description]).toEqual([
+          type.name,
+          expect.any(String),
+        ]);
+      }
+      for (const field of [
+        ...(type.fields ?? []),
+        ...(type.inputFields ?? []),
+      ]) {
+        expect([type.name, field.name, field.description]).toEqual([
+          type.name,
+          field.name,
+          expect.any(String),
+        ]);
+      }
+    }
+  });
+
   it('does not load transactions unless they are asked for', async () => {
     expect(
       (await statementsFor('{ users { name accounts { balance } } }')).map(

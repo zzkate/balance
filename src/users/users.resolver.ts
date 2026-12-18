@@ -12,12 +12,15 @@ import { UserService } from './user.service.js';
 export class UsersResolver {
   constructor(private readonly userService: UserService) {}
 
-  @Query(() => [User])
+  @Query(() => [User], { description: 'Every user, each with their accounts.' })
   users(): Promise<UserRow[]> {
     return this.userService.getUsers();
   }
 
-  @Query(() => User, { nullable: true })
+  @Query(() => User, {
+    nullable: true,
+    description: 'The user with that name, or null when there is none.',
+  })
   user(@Args('name') name: string): Promise<UserRow | null> {
     return this.userService.getUser(name);
   }
