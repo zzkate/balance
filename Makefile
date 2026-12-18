@@ -42,9 +42,13 @@ docker.down:
 #	make docker.up [( [background=no]
 #	                | background=yes [log=(no|yes)] )]
 
+# Attached, the default: the logs of the whole stack in the foreground, and
+# Ctrl+C stops it. `background=yes` detaches instead. There is deliberately
+# no `--abort-on-container-exit`: the `migrate` service exits on purpose
+# once the migrations are applied, and that flag would stop the whole stack
+# with it.
 docker.up:
-	docker compose up --build \
-		$(if $(call eq,$(background),yes),-d,--abort-on-container-exit)
+	docker compose up --build $(if $(call eq,$(background),yes),-d,)
 ifeq ($(background),yes)
 ifeq ($(log),yes)
 	docker compose logs -f
